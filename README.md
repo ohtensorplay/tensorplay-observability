@@ -2,9 +2,13 @@
 
 # tensorplay-observability
 
-**Shared observability primitives for the [TensorPlay](https://github.com/lexing-2026/TensorPlay) ecosystem.**
+**Shared observability & evidence plane for the [TensorPlay Mega](https://www.tensorplay.cn/) ecosystem.**<br>
+<sub>Travel light. Reach the frontier.</sub>
 
 <p>
+  <a href="https://www.tensorplay.cn/">Website</a> ·
+  <a href="https://www.tensorplay.cn/docs/">Docs</a> ·
+  <a href="https://mega.tensorplay.cn/">MegaHub</a> ·
   <a href="#about">About</a> ·
   <a href="#-install">Install</a> ·
   <a href="#-python-usage">Python</a> ·
@@ -35,21 +39,27 @@
 
 ## About
 
-This package is the single implementation of observability glue for the
-TensorPlay ecosystem — currently used by **megaLM** (inference) and **megaRL**
-(RL post-training). One wire contract, four signals, no mandatory third-party
-dependency in the data plane:
+This package is the **observability and Agent-native evidence plane** for the
+TensorPlay Mega ecosystem — shared across **MegaInfer** (inference), **megaTrain**
+(training), and **megaRL** (RL post-training). Beyond passive human-facing
+monitoring, it serves as the deterministic, tamper-evident feedback spine for
+`kern` / `kern-train` offline optimization loops. One wire contract, five
+signals, zero mandatory third-party dependencies in the data plane:
 
 | Signal | API | Backend / format |
 | --- | --- | --- |
 | Metrics (pull) | `MetricRegistry.render(prefix=...)` / Rust `render_prometheus_metrics` | Prometheus text 0.0.4, native labels, real histograms |
 | Metrics + traces (push) | `configure_telemetry(prefix=...)` | OpenTelemetry OTLP/HTTP (optional extra) |
-| Logs | `JsonLogFormatter`, `configure_logging`, `log_event` | Single-line JSON to stderr; Loki / ELK / Better Stack |
+| Logs | `JsonLogFormatter`, `HumanLogFormatter`, `configure_logging`, `log_event` | Human one-liner on a TTY, JSON to redirected stderr; Loki / ELK / Better Stack |
 | Training curves | `Tracking.log(data, step)` | TensorBoard, W&B, JSONL, stdout, Prometheus |
+| Optimization evidence | `EvidenceLedger`, `OptimizationEvidenceLock`, `summarize_for_agent` / Rust `evidence` | Append-only SHA-256 JSONL ledger, tamper-evident `evidence.lock.json`, compact Agent feedback digest |
 
-The Rust and Python Prometheus renderers are **byte-identical** for the same
-snapshot (verified by `scripts/check_parity.sh` in CI), so a service can render
-in-process or in its gateway without changing dashboards or queries.
+The Rust and Python Prometheus renderers, log formatters, and SHA-256 evidence
+lock / Agent-summary verifiers are **byte-identical** (verified by
+`check_parity.sh`, `check_log_parity.sh`, `check_human_log_parity.sh`, and
+`check_evidence_parity.sh` in CI). Services can render metrics, emit logs, and
+verify sealed optimization locks in Python or in the Rust gateway without
+changing dashboards, parsers, or queries.
 
 ## 📦 Install
 
@@ -82,11 +92,12 @@ root logger; every backend is a no-op until explicitly configured.
 - Open standards and SDKs are used wherever they fit: **OpenTelemetry SDK** for
   OTLP, **Prometheus 0.0.4** exposition, **TensorBoard / W&B** for training
   curves, **Grafana / Loki / Alertmanager / Better Stack** as backends.
-- What is *not* off-the-shelf is the glue: a zero-dependency snapshot format
-  shared by a Rust gateway and a Python controller, bounded cardinality,
-  trace/log/metric correlation, and fail-soft behaviour when a backend is
-  down. That glue is this package — roughly 2,000 lines, extracted from
-  megaLM's proven implementation.
+- What is *not* off-the-shelf is the glue: a zero-dependency cross-language
+  snapshot & evidence format shared by Rust gateways and Python runtimes,
+  bounded cardinality, trace/log/metric correlation, tamper-evident SHA-256
+  optimization locks, and fail-soft behaviour when a backend is down. That
+  shared plane is this package — built for **MegaInfer**, **megaTrain**, and
+  **megaRL**.
 - Everything is a no-op until configured, so the same code runs unchanged in
   unit tests, embedded libraries, and production gateways.
 
@@ -110,11 +121,31 @@ text = registry.render(prefix="megarl")  # scrape this at GET /metrics
 
 with Tracking("megarl", "grpo-run", backends=("tensorboard", "wandb")) as t:
     t.log({"rollout/reward_mean@mean": 0.71, "train/pg_loss@sum": 0.03}, step=12)
+
+# Agent-native Evidence Plane: verifiable trial ledger & sealed evidence lock
+from tp_observability import (
+    EvidenceLedger, EvidenceLockEntry, GateCheck, OptimizationEvidenceLock, TrialEvidence,
+)
+
+ledger = EvidenceLedger("runs/trials.jsonl", registry=registry)
+trial = TrialEvidence.create(
+    candidate_id="cand-1", target_kind="training_recipe", space_digest="a" * 64,
+    hardware_fingerprint="cuda:sm89:rtx4090:1", model_digest="b" * 64,
+    workload_signature="seq2048_bs4", proposer="agent",
+    params={"amp": True, "amp_dtype": "bfloat16", "fused_optimizer": True},
+    gates=(GateCheck("finite_loss", True, 1.5, None, "ok"),),
+    metrics={"tokens_per_sec": 16000.0}, primary_metric="tokens_per_sec",
+    direction="maximize", speedup_vs_baseline=1.6,
+)
+ledger.append(trial)
+agent_digest = ledger.summarize_for_agent(max_top_k=5, max_failures=5)
+lock = OptimizationEvidenceLock.create([EvidenceLockEntry.from_trials(trial)])
+lock.save("runs/evidence.lock.json")
 ```
 
 ## 📐 Snapshot contract
 
-The snapshot is the cross-language contract shared with megaLM / megaRL:
+The snapshot is the cross-language contract shared across megaInfer, megaTrain, and megaRL:
 
 ```json
 {
@@ -149,10 +180,30 @@ tensorplay-observability = { path = "../../../../tensorplay-observability/rust" 
 
 ```rust
 let text = tensorplay_observability::render_prometheus_metrics(&snapshot_json, "megarl")?;
+
+let mut fields = serde_json::Map::new();
+fields.insert("request_id".into(), serde_json::json!("req-1"));
+tensorplay_observability::emit_event(
+    "megarl.gateway.chat", "warning", "parser_degraded", fields,
+);
+
+// Verify sealed optimization locks & summarize trial ledgers without Python
+let lock_summary = tensorplay_observability::verify_evidence_lock_file(
+    std::path::Path::new("runs/evidence.lock.json"), None,
+)?;
 ```
 
+`emit_event` writes one line to stderr with the same envelope as Python. On a
+TTY it uses the vLLM-style `WARNING 11-26 12:26:40 [file:line] event key=value`
+form (with ANSI colours); redirected stderr keeps compact JSON with the
+`+00:00` timestamp for Loki / ELK. `TP_OBS_LOG_FORMAT=human|json` and
+`TP_OBS_LOG_COLOR=auto|always|never` override the auto choice. `emit_event!`
+captures `file!()` / `line!()` at the call site. The stderr writer is locked for
+the whole line, so concurrent requests cannot interleave log records.
+
 The crate has a single dependency (`serde_json`) and no runtime, so gateways
-can render metrics without pulling in the Python package or an async runtime.
+can render metrics and logs without pulling in the Python package or an async
+runtime.
 
 ## 🔌 Backends and mainline panels
 
@@ -188,7 +239,10 @@ python -m pytest tests -q                              # Python unit tests
 cargo fmt --manifest-path rust/Cargo.toml --check      # Rust formatting
 cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path rust/Cargo.toml --locked    # Rust unit tests
-./scripts/check_parity.sh                              # Python/Rust byte parity
+./scripts/check_parity.sh                              # metrics byte parity
+./scripts/check_log_parity.sh                          # JSON log byte parity
+./scripts/check_human_log_parity.sh                    # human log byte parity
+./scripts/check_evidence_parity.sh                     # evidence lock & summary parity
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow, and
@@ -198,10 +252,13 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow, and
 
 | Project | Role | Relationship |
 | --- | --- | --- |
-| [TensorPlay](https://github.com/lexing-2026/TensorPlay) | Tensor runtime and kernels | Foundation; untouched by this package |
-| [MegaLM](https://github.com/ohtensorplay/megalm) | Inference runtime | Consumes logs, metrics, OTLP and `Tracking` |
-| [megaRL](https://github.com/ohtensorplay/megarl) | RL post-training | Consumes controller metrics, rollout histograms and `Tracking` |
+| [TensorPlay](https://github.com/bluemoon-o2/TensorPlay) | Tensor runtime and kernels | Foundation; untouched by this package |
+| [MegaInfer](https://github.com/ohtensorplay/megainfer) | Inference & Manifest runtime | Consumes logs, metrics, OTLP, and `OptimizationEvidenceLock` |
+| [megaTrain](https://github.com/ohtensorplay/megatrain) | Training core | Consumes `EvidenceLedger`, `OptimizationEvidenceLock`, and `Tracking` |
+| [megaRL](https://github.com/ohtensorplay/megarl) | RL post-training | Consumes controller metrics, rollout histograms, evidence locks, and `Tracking` |
+
+| [MegaHub](https://mega.tensorplay.cn/) | Open model & Space hub | Ecosystem model, dataset, and Space hub |
 
 ## License
 
-Apache-2.0 (same as megaLM / megaRL). See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Apache-2.0 (same as MegaInfer / megaTrain / megaRL). See [LICENSE](LICENSE) and [NOTICE](NOTICE).

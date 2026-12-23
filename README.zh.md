@@ -2,9 +2,13 @@
 
 # tensorplay-observability
 
-**TensorPlay 生态共享的可观测性基础设施。**
+**[TensorPlay Mega](https://www.tensorplay.cn/zh-CN/) 生态共享的可观测性与证据基础设施。**<br>
+<sub>轻装上阵，直抵前沿。</sub>
 
 <p>
+  <a href="https://www.tensorplay.cn/zh-CN/">官网</a> ·
+  <a href="https://www.tensorplay.cn/docs/">文档</a> ·
+  <a href="https://mega.tensorplay.cn/">MegaHub</a> ·
   <a href="#简介">简介</a> ·
   <a href="#-安装">安装</a> ·
   <a href="#-python-用法">Python</a> ·
@@ -35,20 +39,23 @@
 
 ## 简介
 
-本包是 TensorPlay 生态中可观测性胶水层的唯一实现，当前服务于 **megaLM**
-（推理）与 **megaRL**（强化学习后训练）。一套跨语言契约、四类信号、数据面
-不强制依赖任何第三方库：
+本包是 TensorPlay Mega 生态的**新一代可观测性与 Agent 证据反馈面**，统一服务于
+**MegaInfer**（推理）、**megaTrain**（训练）与 **megaRL**（强化学习后训练）。
+不止于给人看仪表盘与日志，更承担 `kern` / `kern-train` 离线调优闭环的确定性
+验证账本与防篡改证据锁。一套跨语言契约、五类信号、数据面零强制第三方依赖：
 
 | 信号 | API | 后端 / 格式 |
 | --- | --- | --- |
 | 指标（拉取） | `MetricRegistry.render(prefix=...)` / Rust `render_prometheus_metrics` | Prometheus text 0.0.4，原生标签，真实直方图 |
 | 指标 + 链路（推送） | `configure_telemetry(prefix=...)` | OpenTelemetry OTLP/HTTP（可选 extra） |
-| 日志 | `JsonLogFormatter`、`configure_logging`、`log_event` | 单行 JSON 输出到 stderr；Loki / ELK / Better Stack |
+| 日志 | `JsonLogFormatter`、`HumanLogFormatter`、`configure_logging`、`log_event` | TTY 用人读单行格式，重定向时输出 JSON；Loki / ELK / Better Stack |
 | 训练曲线 | `Tracking.log(data, step)` | TensorBoard、W&B、JSONL、stdout、Prometheus |
+| 优化证据与锁 | `EvidenceLedger`、`OptimizationEvidenceLock`、`summarize_for_agent` / Rust `evidence` | SHA-256 防篡改 JSONL 试次账本、`evidence.lock.json` 与紧凑 Agent 反馈摘要 |
 
-Rust 与 Python 的 Prometheus 渲染器对同一快照的输出**逐字节一致**（CI 中由
-`scripts/check_parity.sh` 验证），因此服务可以自行渲染，也可以交给网关渲染，
-仪表盘与查询语句无需任何改动。
+Rust 与 Python 的 Prometheus 渲染器、日志格式化器以及 SHA-256 证据锁 / Agent
+反馈摘要输出**逐字节一致**（CI 中由 `scripts/check_*_parity.sh` 四个门禁验证），
+因此服务既可以在 Python 侧，也可以在 Rust 网关侧完成指标渲染、日志输出与冷启动
+证据锁校验，仪表盘、解析器与 Agent 闭环工具无需任何改动。
 
 ## 📦 安装
 
@@ -81,9 +88,10 @@ python -m pip install -e ".[test]"
 - 凡是适合用标准的场景都用标准与官方 SDK：**OpenTelemetry SDK** 负责 OTLP，
   **Prometheus 0.0.4** 负责暴露格式，**TensorBoard / W&B** 负责训练曲线，
   **Grafana / Loki / Alertmanager / Better Stack** 作为后端。
-- 真正不现成的是胶水层：Rust 网关与 Python 控制器共享的零依赖快照格式、
-  有界基数、trace/log/metric 关联，以及后端不可用时的 fail-soft 行为。这部分
-  就是本包 —— 约 2,000 行，从 megaLM 经过验证的实现中抽取而来。
+- 真正不现成的是跨语言公共平面：Rust 网关与 Python 运行时共享的零依赖快照与
+  证据格式、有界基数、trace/log/metric 关联、防篡改 SHA-256 优化证据锁，以及
+  后端不可用时的 fail-soft 行为。这部分就是本包，统一服务于 **MegaInfer**、
+  **megaTrain** 与 **megaRL**。
 - 一切在配置前都是 no-op，因此同一份代码可以原样运行在单元测试、嵌入式库和
   生产网关中。
 
@@ -107,11 +115,31 @@ text = registry.render(prefix="megarl")  # 在 GET /metrics 中返回
 
 with Tracking("megarl", "grpo-run", backends=("tensorboard", "wandb")) as t:
     t.log({"rollout/reward_mean@mean": 0.71, "train/pg_loss@sum": 0.03}, step=12)
+
+# Agent-Native 证据面：防篡改试次账本与优化证据锁
+from tp_observability import (
+    EvidenceLedger, EvidenceLockEntry, GateCheck, OptimizationEvidenceLock, TrialEvidence,
+)
+
+ledger = EvidenceLedger("runs/trials.jsonl", registry=registry)
+trial = TrialEvidence.create(
+    candidate_id="cand-1", target_kind="training_recipe", space_digest="a" * 64,
+    hardware_fingerprint="cuda:sm89:rtx4090:1", model_digest="b" * 64,
+    workload_signature="seq2048_bs4", proposer="agent",
+    params={"amp": True, "amp_dtype": "bfloat16", "fused_optimizer": True},
+    gates=(GateCheck("finite_loss", True, 1.5, None, "ok"),),
+    metrics={"tokens_per_sec": 16000.0}, primary_metric="tokens_per_sec",
+    direction="maximize", speedup_vs_baseline=1.6,
+)
+ledger.append(trial)
+agent_digest = ledger.summarize_for_agent(max_top_k=5, max_failures=5)
+lock = OptimizationEvidenceLock.create([EvidenceLockEntry.from_trials(trial)])
+lock.save("runs/evidence.lock.json")
 ```
 
 ## 📐 快照契约
 
-快照是与 megaLM / megaRL 共享的跨语言契约：
+快照是 megaInfer / megaTrain / megaRL 共享的跨语言契约：
 
 ```json
 {
@@ -146,10 +174,27 @@ tensorplay-observability = { path = "../../../../tensorplay-observability/rust" 
 
 ```rust
 let text = tensorplay_observability::render_prometheus_metrics(&snapshot_json, "megarl")?;
+
+let mut fields = serde_json::Map::new();
+fields.insert("request_id".into(), serde_json::json!("req-1"));
+tensorplay_observability::emit_event(
+    "megarl.gateway.chat", "warning", "parser_degraded", fields,
+);
+
+// 零 Python 依赖校验优化证据锁与试次账本
+let lock_summary = tensorplay_observability::verify_evidence_lock_file(
+    std::path::Path::new("runs/evidence.lock.json"), None,
+)?;
 ```
 
+`emit_event` 向 stderr 写一行日志，信封与 Python 一致：TTY 上使用参考实现风格的
+`WARNING 11-26 12:26:40 [file:line] event key=value`（带 ANSI 颜色），重定向时写
+紧凑 JSON 与 `+00:00` 时间戳。`TP_OBS_LOG_FORMAT=human|json`、
+`TP_OBS_LOG_COLOR=auto|always|never` 可以覆盖自动选择；`emit_event!` 在调用点捕获
+`file!()` / `line!()`。整行持有 stderr 锁，并发请求不会交错。
+
 该 crate 只有一个依赖（`serde_json`）且无需运行时，网关因此可以在不引入
-Python 包或异步运行时的情况下渲染指标。
+Python 包或异步运行时的情况下渲染指标和日志。
 
 ## 🔌 后端与主面板
 
@@ -184,7 +229,10 @@ python -m pytest tests -q                              # Python 单元测试
 cargo fmt --manifest-path rust/Cargo.toml --check      # Rust 格式
 cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path rust/Cargo.toml --locked    # Rust 单元测试
-./scripts/check_parity.sh                              # Python/Rust 逐字节一致
+./scripts/check_parity.sh                              # 指标逐字节一致
+./scripts/check_log_parity.sh                          # JSON 日志逐字节一致
+./scripts/check_human_log_parity.sh                    # 人读日志逐字节一致
+./scripts/check_evidence_parity.sh                     # 证据锁与 Agent 摘要逐字节一致
 ```
 
 完整流程见 [CONTRIBUTING.md](CONTRIBUTING.md)，版本历史见
@@ -194,10 +242,13 @@ cargo test --manifest-path rust/Cargo.toml --locked    # Rust 单元测试
 
 | 项目 | 角色 | 与本包的关系 |
 | --- | --- | --- |
-| [TensorPlay](https://github.com/lexing-2026/TensorPlay) | 张量运行时与算子 | 基础层；本包不修改它 |
-| [MegaLM](https://github.com/ohtensorplay/megalm) | 推理运行时 | 使用日志、指标、OTLP 与 `Tracking` |
-| [megaRL](https://github.com/ohtensorplay/megarl) | RL 后训练 | 使用控制器指标、rollout 直方图与 `Tracking` |
+| [TensorPlay](https://github.com/bluemoon-o2/TensorPlay) | 张量运行时与算子 | 基础层；本包不修改它 |
+| [MegaInfer](https://github.com/ohtensorplay/megainfer) | 推理与 Manifest 运行时 | 使用日志、指标、OTLP 与 `OptimizationEvidenceLock` |
+| [megaTrain](https://github.com/ohtensorplay/megatrain) | 通用训练核心 | 使用 `EvidenceLedger`、`OptimizationEvidenceLock` 与 `Tracking` |
+| [megaRL](https://github.com/ohtensorplay/megarl) | RL 后训练 | 使用控制器指标、rollout 直方图、证据锁与 `Tracking` |
+
+| [MegaHub](https://mega.tensorplay.cn/) | 模型与体验社区 | 生态开放模型、数据集与在线体验平台 |
 
 ## 许可证
 
-Apache-2.0（与 megaLM / megaRL 相同）。参见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
+Apache-2.0（与 MegaInfer / megaTrain / megaRL 相同）。参见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
