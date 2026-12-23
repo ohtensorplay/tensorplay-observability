@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tensorplay-observability"
-version = "0.1.0"
-description = "Shared observability primitives for the TensorPlay ecosystem (megaLM / megaRL)"
+version = "0.2.0"
+description = "Shared observability & Agent-native evidence plane for the TensorPlay Mega ecosystem (MegaInfer / megaTrain / megaRL)"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"

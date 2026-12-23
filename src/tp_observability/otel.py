@@ -2,7 +2,7 @@
 
 Everything in this module is a no-op unless :func:`configure_telemetry` has
 been called, so importing it never changes behaviour in tests or embedded use.
-megaLM and megaRL share this module and select their metric prefix via
+megaInfer, megaTrain, and megaRL share this module and select their metric prefix via
 ``configure_telemetry(prefix=...)`` / ``mirror_snapshot(..., prefix=...)``.
 OTLP-over-HTTP is used (the installed exporter); the standard ``OTEL_*``
 environment variables are honoured in addition to explicit arguments.

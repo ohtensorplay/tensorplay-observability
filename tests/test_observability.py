@@ -7,6 +7,7 @@ import json
 import logging
 
 from tp_observability import (
+    HumanLogFormatter,
     JsonLogFormatter,
     MetricRegistry,
     ObsConfig,
@@ -114,6 +115,27 @@ def test_json_log_formatter_emits_single_line_json():
     assert payload["version"] == 3
     assert payload["stale_tokens"] == 7
     assert "pid" in payload
+
+
+def test_human_log_formatter_uses_the_reference_shape():
+    record = logging.LogRecord(
+        "megalm", logging.WARNING, "crates/server/src/replica_metrics.rs", 219,
+        "parser_degraded", (), None,
+    )
+    record.created = 1_764_160_000.123
+    setattr(record, "_tp_fields", {"request_id": "req-1", "msg": "a b"})
+    line = HumanLogFormatter(color=False).format(record)
+    assert line == (
+        "warning 11-26 12:26:40 [replica_metrics.rs:219] parser_degraded"
+        ' msg="a b" request_id=req-1'
+    )
+    assert "\n" not in line
+
+
+def test_configure_logging_selects_human_format_explicitly():
+    logger = logging.getLogger("tp-human-test")
+    configure_logging("DEBUG", service="tp-human-test", format="human", color="never")
+    assert any(isinstance(h.formatter, HumanLogFormatter) for h in logger.handlers)
 
 
 def test_configure_logging_is_idempotent():

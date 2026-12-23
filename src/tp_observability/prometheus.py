@@ -5,7 +5,7 @@ Both renderers take an explicit ``prefix`` and produce byte-identical output
 for the same snapshot, so a service can render metrics in-process (Python) or
 in its Rust gateway without changing dashboards or queries.
 
-Snapshot contract (shared with megaLM / megaRL):
+Snapshot contract (shared across megaInfer / megaTrain / megaRL):
 
 * leaf numbers and booleans become scalar metrics;
 * a path component ending in ``_histogram`` renders real Prometheus buckets

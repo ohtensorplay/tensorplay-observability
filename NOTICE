@@ -2,7 +2,7 @@ tensorplay-observability — shared observability primitives for the TensorPlay 
 Copyright 2026 TensorPlay Authors
 
 This product includes software developed by the TensorPlay project and its
-contributors: https://github.com/lexing-2026/TensorPlay
+contributors: https://github.com/bluemoon-o2/TensorPlay
 
 Portions of the Python modules are derived from MegaLM's observability layer
 and are maintained here as the shared implementation:

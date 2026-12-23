@@ -1,10 +1,10 @@
 [package]
 name = "tensorplay-observability"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.75"
 license = "Apache-2.0"
-description = "Prometheus text exposition shared by megaLM and megaRL"
+description = "Shared observability & Agent-native evidence plane for megaInfer, megaTrain, and megaRL"
 repository = "https://github.com/ohtensorplay/tensorplay-observability"
 homepage = "https://github.com/ohtensorplay/tensorplay-observability"
 documentation = "https://docs.rs/tensorplay-observability"

@@ -1,11 +1,13 @@
-"""Shared observability primitives for the TensorPlay ecosystem.
+"""Shared observability & Agent-native evidence primitives for the TensorPlay ecosystem.
 
-Four signals, one contract, used by both megaLM and megaRL:
+Five signals, one cross-language contract, shared by megaInfer, megaTrain, and megaRL:
 
 * Prometheus text 0.0.4 (Python renderer here; Rust crate for gateways);
 * OTLP metrics + traces via the official OpenTelemetry SDK (optional extra);
-* single-line JSON logs with trace/span correlation;
-* multi-backend training trackers (TensorBoard, W&B, JSONL, console).
+* single-line JSON logs (or human logs on a TTY) with trace correlation;
+* multi-backend training trackers (TensorBoard, W&B, JSONL, console);
+* Agent-native optimization evidence ledger & tamper-evident evidence locks
+  (Python + Rust byte-identical SHA-256 verification and feedback digests).
 
 Everything is optional and a no-op until configured. Importing this package
 never starts a thread, opens a socket or changes the root logger.
@@ -14,7 +16,25 @@ never starts a thread, opens a socket or changes the root logger.
 from __future__ import annotations
 
 from .config import ObsConfig
+from .evidence import (
+    EVIDENCE_LOCK_DOMAIN,
+    EVIDENCE_SCHEMA_VERSION,
+    EvidenceError,
+    EvidenceLedger,
+    EvidenceLockEntry,
+    GateCheck,
+    OptimizationEvidenceLock,
+    PinnedArtifact,
+    TRIAL_LEDGER_DOMAIN,
+    TrialEvidence,
+    VALID_DIRECTIONS,
+    canonical_digest,
+    canonical_json,
+    sha256_bytes,
+    sha256_file,
+)
 from .jsonlog import (
+    HumanLogFormatter,
     JsonLogFormatter,
     LATENCY_BUCKETS_MS,
     configure_logging,
@@ -27,14 +47,28 @@ from .metrics import MetricRegistry, get_registry
 from .prometheus import render_prometheus_metrics
 from .tracking import Tracking, parse_key
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
+    "EVIDENCE_LOCK_DOMAIN",
+    "EVIDENCE_SCHEMA_VERSION",
+    "EvidenceError",
+    "EvidenceLedger",
+    "EvidenceLockEntry",
+    "GateCheck",
+    "HumanLogFormatter",
     "JsonLogFormatter",
     "LATENCY_BUCKETS_MS",
     "MetricRegistry",
     "ObsConfig",
+    "OptimizationEvidenceLock",
+    "PinnedArtifact",
+    "TRIAL_LEDGER_DOMAIN",
     "Tracking",
+    "TrialEvidence",
+    "VALID_DIRECTIONS",
+    "canonical_digest",
+    "canonical_json",
     "configure_betterstack",
     "configure_logging",
     "configure_telemetry",
@@ -45,6 +79,8 @@ __all__ = [
     "observe_latency",
     "parse_key",
     "render_prometheus_metrics",
+    "sha256_bytes",
+    "sha256_file",
     "__version__",
 ]
 

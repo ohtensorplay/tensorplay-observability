@@ -33,6 +33,8 @@ _STEP_AXES = {
     "perf": "rollout/step",
     "multi_turn": "rollout/step",
     "passrate": "rollout/step",
+    "search": "search/trial",
+    "verify": "verify/step",
     "system": "system/step",
 }
 _SUPPORTED = ("tensorboard", "wandb", "stdout", "jsonl", "prometheus")

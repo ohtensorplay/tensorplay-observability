@@ -40,7 +40,7 @@ before publishing an advisory.
   the Prometheus text format. Reports of injection through either path are in
   scope.
 - Report vulnerabilities in TensorPlay itself to the
-  [TensorPlay project](https://github.com/lexing-2026/TensorPlay/security/advisories/new),
+  [TensorPlay project](https://github.com/bluemoon-o2/TensorPlay/security/advisories/new),
   in MegaLM to the [MegaLM project](https://github.com/ohtensorplay/megalm/security/advisories/new),
   and in megaRL to the [megaRL project](https://github.com/ohtensorplay/megarl/security/advisories/new).
 - General bugs that are not security-sensitive belong in the

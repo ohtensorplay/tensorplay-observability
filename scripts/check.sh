@@ -10,5 +10,8 @@ cargo fmt --manifest-path rust/Cargo.toml --check
 cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path rust/Cargo.toml --locked
 ./scripts/check_parity.sh
+./scripts/check_log_parity.sh
+./scripts/check_human_log_parity.sh
+./scripts/check_evidence_parity.sh
 
 echo "All checks passed."

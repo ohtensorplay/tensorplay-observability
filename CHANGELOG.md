@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Agent-native **Evidence & Feedback Plane** (`tp_observability.evidence` in
+  Python and `tensorplay_observability::evidence` in Rust with zero new crate
+  dependencies): `TrialEvidence`, `GateCheck`, `PinnedArtifact`, append-only
+  `EvidenceLedger` with automatic `MetricRegistry` projection and token-budgeted
+  `summarize_for_agent()`, and tamper-evident `OptimizationEvidenceLock`
+  (`evidence.lock.json`). Verified byte-identical across Python and Rust by
+  `scripts/check_evidence_parity.sh`.
+- `search` (`search/trial`) and `verify` (`verify/step`) step axes in `Tracking`.
+- Human-readable log format (vLLM-style `LEVEL MM-DD HH:MM:SS [file:line]`) in
+  Python (`HumanLogFormatter`) and Rust (`humanlog`), selected automatically on
+  a TTY and forced with `TP_OBS_LOG_FORMAT` / `TP_OBS_LOG_COLOR`. Redirected
+  stderr still emits the JSON envelope for log shippers.
+- Rust JSON log module (`tensorplay_observability::jsonlog`) mirroring
+  `JsonLogFormatter`: fixed envelope order, compact UTF-8 JSON, `+00:00`
+  timestamps, caller-field overrides and a stderr writer locked for the whole
+  line. `scripts/check_log_parity.sh` proves byte-for-byte parity with Python.
 - PEP 561 `py.typed` marker and `Typing :: Typed` metadata.
 - `test`, `dev` and `all` install extras; typed package metadata (classifiers,
   keywords, issue/changelog URLs).

@@ -1,7 +1,7 @@
 //! Prometheus text exposition (format 0.0.4) for a nested JSON snapshot.
 //!
-//! Shared by megaLM and megaRL: the only project-specific part is the prefix
-//! passed to [`render_prometheus_metrics`] (`megalm`, `megarl`, ...).
+//! Shared by megaInfer, megaTrain, and megaRL: the only project-specific part is the prefix
+//! passed to [`render_prometheus_metrics`] (`megainfer`, `megatrain`, `megarl`, ...).
 //!
 //! Leaf numbers and booleans become scalar metrics; dictionaries whose key
 //! ends with `_histogram` become real Prometheus histograms (`_bucket`,
