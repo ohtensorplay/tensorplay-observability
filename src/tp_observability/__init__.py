@@ -46,6 +46,7 @@ from .jsonlog import (
 from .metrics import MetricRegistry, get_registry
 from .prometheus import render_prometheus_metrics
 from .tracking import Tracking, parse_key
+from .trt_metrics import log_tensorrt_explain, record_tensorrt_explain
 
 __version__ = "0.2.0"
 
@@ -79,6 +80,8 @@ __all__ = [
     "observe_latency",
     "parse_key",
     "render_prometheus_metrics",
+    "record_tensorrt_explain",
+    "log_tensorrt_explain",
     "sha256_bytes",
     "sha256_file",
     "__version__",
