@@ -157,9 +157,7 @@ mod tests {
                 NS,
                 42
             ),
-            format!(
-                r#"{{"timestamp":"2025-11-26T12:26:40.123+00:00","level":"warning","logger":"megalm","event":"parser_degraded","pid":42}}"#
-            )
+            r#"{"timestamp":"2025-11-26T12:26:40.123+00:00","level":"warning","logger":"megalm","event":"parser_degraded","pid":42}"#
         );
     }
 
