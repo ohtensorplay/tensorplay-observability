@@ -18,3 +18,10 @@ rust/target/
 
 # Locally built native extensions (never committed)
 *.so
+
+# Internal design docs and agent rules (local only, never published)
+devdoc/
+devdocs/
+**/devdoc/
+docs/design/
+AGENTS.md
