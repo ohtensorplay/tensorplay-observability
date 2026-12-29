@@ -232,7 +232,7 @@ Python 包或异步运行时的情况下渲染指标和日志。
 ## 🔌 后端与主面板
 
 - **Prometheus / Grafana / VictoriaMetrics / Thanos / Mimir / Cortex**：抓取
-  网关的 `/metrics`（文本）或 `/metrics.json`（旧版 JSON）。
+  网关的 `/metrics`（Prometheus 文本格式）。
 - **仅支持 OTLP 的 SaaS**（Better Stack、Grafana Cloud OTLP、Datadog、
   New Relic）：部署带 `prometheus` receiver → `otlphttp` exporter 的 OTel
   Collector，或设置 `TP_OTEL_ENABLED=1` 并使用厂商的 OTLP endpoint。

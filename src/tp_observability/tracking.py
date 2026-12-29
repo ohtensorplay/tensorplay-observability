@@ -101,7 +101,7 @@ class Tracking:
     # -- backend setup -------------------------------------------------
     def _init_tensorboard(self, options: Mapping[str, Any], flush_secs: float) -> None:
         try:
-            from torch.utils.tensorboard import SummaryWriter
+            from tensorplay.utils.tensorboard import SummaryWriter
         except Exception:  # pragma: no cover - optional dependency
             try:
                 from tensorboardX import SummaryWriter

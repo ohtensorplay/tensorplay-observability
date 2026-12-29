@@ -241,7 +241,7 @@ runtime.
 ## 🔌 Backends and mainline panels
 
 - **Prometheus / Grafana / VictoriaMetrics / Thanos / Mimir / Cortex**: scrape
-  `/metrics` (text) or `/metrics.json` (legacy JSON) from the gateway.
+  `/metrics` (Prometheus text exposition) from the gateway.
 - **OTLP-only SaaS** (Better Stack, Grafana Cloud OTLP, Datadog, New Relic):
   either deploy an OTel Collector with a `prometheus` receiver → `otlphttp`
   exporter, or set `TP_OTEL_ENABLED=1` with the vendor's OTLP endpoint.
