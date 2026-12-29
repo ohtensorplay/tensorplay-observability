@@ -53,13 +53,14 @@ signals, zero mandatory third-party dependencies in the data plane:
 | Logs | `JsonLogFormatter`, `HumanLogFormatter`, `configure_logging`, `log_event` | Human one-liner on a TTY, JSON to redirected stderr; Loki / ELK / Better Stack |
 | Training curves | `Tracking.log(data, step)` | TensorBoard, W&B, JSONL, stdout, Prometheus |
 | Optimization evidence | `EvidenceLedger`, `OptimizationEvidenceLock`, `summarize_for_agent` / Rust `evidence` | Append-only SHA-256 JSONL ledger, tamper-evident `evidence.lock.json`, compact Agent feedback digest |
+| Unified search & lock (Plane 0.5) | `tp_observability.search` (`EvidenceSearch`, `SearchSpaceSpec`, `VerificationGate`, `seal_evidence_lock`, `load_locked_entry`) | Shared offline search-space, graph-safety gate (`require_graph_safe`), and deterministic lock loader across `megaInfer`, `megaTrain`, `megaRL`, and `tensorplay.serve.GraphRuntime` |
 
 The Rust and Python Prometheus renderers, log formatters, and SHA-256 evidence
-lock / Agent-summary verifiers are **byte-identical** (verified by
-`check_parity.sh`, `check_log_parity.sh`, `check_human_log_parity.sh`, and
-`check_evidence_parity.sh` in CI). Services can render metrics, emit logs, and
-verify sealed optimization locks in Python or in the Rust gateway without
-changing dashboards, parsers, or queries.
+lock / Agent-summary verifiers produce **byte-identical** outputs (verified by
+the cross-language contract scripts invoked by `./scripts/check.sh` in CI).
+Services can render metrics, emit logs, and verify sealed optimization locks in
+Python or in the shared `megaControlPlane` Rust gateway without changing
+dashboards, parsers, or queries.
 
 ## 📦 Install
 
@@ -141,6 +142,38 @@ ledger.append(trial)
 agent_digest = ledger.summarize_for_agent(max_top_k=5, max_failures=5)
 lock = OptimizationEvidenceLock.create([EvidenceLockEntry.from_trials(trial)])
 lock.save("runs/evidence.lock.json")
+
+# Plane 0.5 Unified Offline Search & Deterministic Lock Loading
+from tp_observability.search import (
+    EvidenceSearch, HardwareTarget, SearchDimension, SearchSpaceSpec,
+    VerificationGate, load_locked_entry, seal_evidence_lock,
+)
+
+space = SearchSpaceSpec(
+    name="graph_runtime_tune",
+    target_kind="graph_runtime",
+    primary_metric="latency_ms",
+    direction="minimize",
+    dimensions=(SearchDimension.categorical("precision", ("fp16", "bf16")),),
+)
+hw = HardwareTarget(accelerator="cuda", device_name="rtx4090", compute_capability="sm89")
+session = EvidenceSearch(
+    work_dir="runs/search",
+    space=space,
+    hardware=hw,
+    model_digest="b" * 64,
+    workload_signature="img224_bs8",
+    gate=VerificationGate(require_graph_safe=True),
+)
+candidates = session.propose_next(strategy="grid", count=2)
+lock, lock_path = seal_evidence_lock(session.ledger, "runs/evidence.lock.json")
+_, locked_entry = load_locked_entry(
+    lock_path,
+    target_kind="graph_runtime",
+    hardware=hw,
+    model_digest="b" * 64,
+    workload_signature="img224_bs8",
+)
 ```
 
 ## 📐 Snapshot contract
@@ -169,7 +202,7 @@ The snapshot is the cross-language contract shared across megaInfer, megaTrain, 
   `registry_dropped_label_sets` instead of growing memory.
 
 Any change to this contract must be made in both renderers and covered by the
-parity check — see [CONTRIBUTING.md](CONTRIBUTING.md#the-shared-contract).
+cross-language byte-identity check — see [CONTRIBUTING.md](CONTRIBUTING.md#the-shared-contract).
 
 ## 🦀 Rust usage
 
@@ -239,10 +272,7 @@ python -m pytest tests -q                              # Python unit tests
 cargo fmt --manifest-path rust/Cargo.toml --check      # Rust formatting
 cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path rust/Cargo.toml --locked    # Rust unit tests
-./scripts/check_parity.sh                              # metrics byte parity
-./scripts/check_log_parity.sh                          # JSON log byte parity
-./scripts/check_human_log_parity.sh                    # human log byte parity
-./scripts/check_evidence_parity.sh                     # evidence lock & summary parity
+./scripts/check.sh                                     # Full lint, test, and Rust/Python byte-identity gates
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow, and
@@ -252,11 +282,14 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow, and
 
 | Project | Role | Relationship |
 | --- | --- | --- |
-| [TensorPlay](https://github.com/bluemoon-o2/TensorPlay) | Tensor runtime and kernels | Foundation; untouched by this package |
-| [MegaInfer](https://github.com/ohtensorplay/megainfer) | Inference & Manifest runtime | Consumes logs, metrics, OTLP, and `OptimizationEvidenceLock` |
-| [megaTrain](https://github.com/ohtensorplay/megatrain) | Training core | Consumes `EvidenceLedger`, `OptimizationEvidenceLock`, and `Tracking` |
-| [megaRL](https://github.com/ohtensorplay/megarl) | RL post-training | Consumes controller metrics, rollout histograms, evidence locks, and `Tracking` |
-
+| [TensorPlay](https://github.com/bluemoon-o2/TensorPlay) | Layer 0 tensor runtime, kernels, & `tensorplay.serve.GraphRuntime` | Consumes `tp_observability.search` for `graph_runtime` tuning/locks |
+| [megaControlPlane](https://github.com/ohtensorplay/megacontrolplane) | Plane 0.5 shared Rust gateway, radix cache, & router | Wraps `tensorplay-observability` Rust crate for `/metrics`, logs, & lock verification |
+| [megaModel](https://github.com/ohtensorplay/megamodel) | Layer 2 pure specs (`mega_spec`) & modules (`mega_models`) | Model digests feed `EvidenceLedger` & `EvidenceSearch` |
+| [megaRecipe](https://github.com/ohtensorplay/megarecipe) | Layer 3 domain recipes (`diffusion`, `embodied`, `physics`, `cua`, `dllm`, `rl_envs`) | Emits trial evidence & verification bundles |
+| [MegaInfer](https://github.com/ohtensorplay/megainfer) | Layer 1 `TokenRuntime` | Consumes logs, metrics, OTLP, `EvidenceSearch`, and `OptimizationEvidenceLock` |
+| [megaTrain](https://github.com/ohtensorplay/megatrain) | Layer 1 `TrainRuntime` | Consumes `EvidenceSearch`, `EvidenceLedger`, `OptimizationEvidenceLock`, and `Tracking` |
+| [megaRL](https://github.com/ohtensorplay/megarl) | Layer 1 `OrchestrationRuntime` | Consumes controller metrics, rollout histograms, `EvidenceSearch`, evidence locks, and `Tracking` |
+| [tensorplay-tensorrt](https://github.com/ohtensorplay/tensorplay-tensorrt) | TensorRT compiler backend | Emits engine & partitioner telemetry via `tp_observability.trt_metrics` |
 | [MegaHub](https://mega.tensorplay.cn/) | Open model & Space hub | Ecosystem model, dataset, and Space hub |
 
 ## License
