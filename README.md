@@ -59,8 +59,8 @@ The Rust and Python Prometheus renderers, log formatters, and SHA-256 evidence
 lock / Agent-summary verifiers produce **byte-identical** outputs (verified by
 the cross-language contract scripts invoked by `./scripts/check.sh` in CI).
 Services can render metrics, emit logs, and verify sealed optimization locks in
-Python or in the shared `megaControlPlane` Rust gateway without changing
-dashboards, parsers, or queries.
+Python or in the shared Rust gateway (`megaInfer/rust/control-plane`) without
+changing dashboards, parsers, or queries.
 
 ## 📦 Install
 
@@ -283,12 +283,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow, and
 | Project | Role | Relationship |
 | --- | --- | --- |
 | [TensorPlay](https://github.com/bluemoon-o2/TensorPlay) | Layer 0 tensor runtime, kernels, & `tensorplay.serve.GraphRuntime` | Consumes `tp_observability.search` for `graph_runtime` tuning/locks |
-| [megaControlPlane](https://github.com/ohtensorplay/megacontrolplane) | Plane 0.5 shared Rust gateway, radix cache, & router | Wraps `tensorplay-observability` Rust crate for `/metrics`, logs, & lock verification |
-| [megaModel](https://github.com/ohtensorplay/megamodel) | Layer 2 pure specs (`mega_spec`) & modules (`mega_models`) | Model digests feed `EvidenceLedger` & `EvidenceSearch` |
-| [megaRecipe](https://github.com/ohtensorplay/megarecipe) | Layer 3 domain recipes (`diffusion`, `embodied`, `physics`, `cua`, `dllm`, `rl_envs`) | Emits trial evidence & verification bundles |
-| [MegaInfer](https://github.com/ohtensorplay/megainfer) | Layer 1 `TokenRuntime` | Consumes logs, metrics, OTLP, `EvidenceSearch`, and `OptimizationEvidenceLock` |
-| [megaTrain](https://github.com/ohtensorplay/megatrain) | Layer 1 `TrainRuntime` | Consumes `EvidenceSearch`, `EvidenceLedger`, `OptimizationEvidenceLock`, and `Tracking` |
-| [megaRL](https://github.com/ohtensorplay/megarl) | Layer 1 `OrchestrationRuntime` | Consumes controller metrics, rollout histograms, `EvidenceSearch`, evidence locks, and `Tracking` |
+| [MegaInfer](https://github.com/ohtensorplay/megainfer) | `TokenRuntime`, shared `rust/control-plane` gateway, & `recipes/` (`megainfer_recipes`) | Wraps the Rust crate for `/metrics`, logs, & lock verification; consumes `EvidenceSearch` and `OptimizationEvidenceLock` |
+| [megaTrain](https://github.com/ohtensorplay/megatrain) | `TrainRuntime`, isolated `packages/mega-model/` (`mega_spec`/`mega_models`), & `recipes/` | Consumes `EvidenceSearch`, `EvidenceLedger`, `OptimizationEvidenceLock`, and `Tracking` |
+| [megaRL](https://github.com/ohtensorplay/megarl) | `OrchestrationRuntime` & `recipes/` (`megarl_recipes`) | Consumes controller metrics, rollout histograms, `EvidenceSearch`, evidence locks, and `Tracking` |
 | [tensorplay-tensorrt](https://github.com/ohtensorplay/tensorplay-tensorrt) | TensorRT compiler backend | Emits engine & partitioner telemetry via `tp_observability.trt_metrics` |
 | [MegaHub](https://mega.tensorplay.cn/) | Open model & Space hub | Ecosystem model, dataset, and Space hub |
 

@@ -55,7 +55,7 @@
 
 Rust 与 Python 的 Prometheus 渲染器、日志格式化器以及 SHA-256 证据锁 / Agent
 反馈摘要输出**逐字节一致**（CI 中由 `./scripts/check.sh` 统一执行跨语言一致性门禁），
-因此服务既可以在 Python 侧，也可以在共享的 `megaControlPlane` Rust 网关侧完成指标渲染、
+因此服务既可以在 Python 侧，也可以在 `megaInfer/rust/control-plane` 共享 Rust 网关侧完成指标渲染、
 日志输出与冷启动证据锁校验，仪表盘、解析器与 Agent 闭环工具无需任何改动。
 
 ## 📦 安装
@@ -273,12 +273,9 @@ cargo test --manifest-path rust/Cargo.toml --locked    # Rust 单元测试
 | 项目 | 角色 | 与本包的关系 |
 | --- | --- | --- |
 | [TensorPlay](https://github.com/bluemoon-o2/TensorPlay) | Layer 0 张量运行时、算子与 `tensorplay.serve.GraphRuntime` | 使用 `tp_observability.search` 管理 `graph_runtime` 调优与锁 |
-| [megaControlPlane](https://github.com/ohtensorplay/megacontrolplane) | Plane 0.5 共享 Rust 网关、Radix 缓存与路由 | 封装 `tensorplay-observability` Rust crate 渲染 `/metrics`、日志与证据锁校验 |
-| [megaModel](https://github.com/ohtensorplay/megamodel) | Layer 2 纯数据结构（`mega_spec`）与模型库（`mega_models`） | 模型摘要接入 `EvidenceLedger` 与 `EvidenceSearch` |
-| [megaRecipe](https://github.com/ohtensorplay/megarecipe) | Layer 3 领域工作流（`diffusion`/`embodied`/`physics`/`cua`/`dllm`/`rl_envs`） | 输出试次证据与验证报告 |
-| [MegaInfer](https://github.com/ohtensorplay/megainfer) | Layer 1 `TokenRuntime` | 使用日志、指标、OTLP、`EvidenceSearch` 与 `OptimizationEvidenceLock` |
-| [megaTrain](https://github.com/ohtensorplay/megatrain) | Layer 1 `TrainRuntime` | 使用 `EvidenceSearch`、`EvidenceLedger`、`OptimizationEvidenceLock` 与 `Tracking` |
-| [megaRL](https://github.com/ohtensorplay/megarl) | Layer 1 `OrchestrationRuntime` | 使用控制器指标、rollout 直方图、`EvidenceSearch`、证据锁与 `Tracking` |
+| [MegaInfer](https://github.com/ohtensorplay/megainfer) | `TokenRuntime`、共享 `rust/control-plane` 网关与 `recipes/`（`megainfer_recipes`） | 封装 Rust crate 渲染 `/metrics`、日志与证据锁校验；使用 `EvidenceSearch` 与 `OptimizationEvidenceLock` |
+| [megaTrain](https://github.com/ohtensorplay/megatrain) | `TrainRuntime`、独立 `packages/mega-model/`（`mega_spec`/`mega_models`）与 `recipes/` | 使用 `EvidenceSearch`、`EvidenceLedger`、`OptimizationEvidenceLock` 与 `Tracking` |
+| [megaRL](https://github.com/ohtensorplay/megarl) | `OrchestrationRuntime` 与 `recipes/`（`megarl_recipes`） | 使用控制器指标、rollout 直方图、`EvidenceSearch`、证据锁与 `Tracking` |
 | [tensorplay-tensorrt](https://github.com/ohtensorplay/tensorplay-tensorrt) | TensorRT 编译后端 | 通过 `tp_observability.trt_metrics` 上报引擎与分区遥测 |
 | [MegaHub](https://mega.tensorplay.cn/) | 模型与体验社区 | 生态开放模型、数据集与在线体验平台 |
 
